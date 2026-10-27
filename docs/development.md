@@ -29,6 +29,20 @@ the titlebar row. Production builds leave the variable unset and show no label.
 
 `npm run dev` is only a shorthand for `npm run dev:server`. Keep `127.0.0.1:6767` for the packaged app and production-style `~/.paseo` state.
 
+## Local macOS app build
+
+To package an app that only runs on your Mac:
+
+```bash
+npm run build:desktop:local
+```
+
+It writes `packages/desktop/release/mac-arm64/Paseo.app` (`release/mac/` on Intel) with no DMG, ZIP, notarization, or publishing.
+
+electron-builder signs only with a Developer ID certificate, and without one it skips signing: it prints `skipped macOS application code signing` and the build still succeeds. The bundle is then left with only the linker's signature, under the identifier `Electron`, and macOS rejects every notification it posts as `sh.paseo.desktop`. The local script therefore passes `-c.mac.identity=-`, which ad-hoc signs the bundle under its bundle id. Ad-hoc code has no Team ID, so with the hardened runtime on, library validation refuses `Electron Framework` and the app aborts at launch with `Library not loaded ... different Team IDs`. The local script turns the hardened runtime off. Release builds keep it: the release workflow runs `npm run build:desktop` with signing credentials.
+
+The local app keeps the production bundle id `sh.paseo.desktop`. It shares settings and the single-instance lock with an installed Paseo.app and uses the daemon on `127.0.0.1:6767`.
+
 ## Nix desktop package
 
 The flake exposes `packages.<system>.desktop` on Linux and macOS:
