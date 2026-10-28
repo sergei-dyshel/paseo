@@ -5,6 +5,7 @@ import {
 } from "@getpaseo/protocol/notification-preferences";
 import { describe, expect, it } from "vitest";
 import { APP_SETTINGS_QUERY_KEY, DEFAULT_CLIENT_SETTINGS } from "@/hooks/use-settings/storage";
+import type { SessionState } from "@/stores/session-store";
 import {
   deliverAgentAttentionOsNotification,
   deliverPluginOsNotification,
@@ -144,10 +145,10 @@ describe("session OS notification filtering", () => {
       }),
     ).toBe(false);
 
-    expect(recorder.sent.map((item) => item.title)).toEqual([
-      "Agent permission",
-      "Agent error",
-      "Terminal waiting for input",
+    expect(recorder.sent.map((item) => item.body)).toEqual([
+      "Agent: Permission request",
+      "Agent: Error",
+      "zsh",
     ]);
   });
 
@@ -193,7 +194,7 @@ describe("session OS notification filtering", () => {
       }),
     ).toBe(true);
 
-    expect(recorder.sent.map((item) => item.title)).toEqual(["Agent finished", "Command finished"]);
+    expect(recorder.sent.map((item) => item.body)).toEqual(["Agent: Finished", "zsh"]);
   });
 
   it("blocks all agent and terminal notifications when master enabled is false", () => {
@@ -370,6 +371,63 @@ describe("session OS notification filtering", () => {
           open: { type: "screen", screenId: "report", params: { buildId: "42" } },
           data: { buildId: 42 },
         },
+      },
+    ]);
+  });
+});
+
+describe("agent attention OS notification text", () => {
+  it("names the agent's project, workspace, and tab and keeps the daemon's click data", () => {
+    const recorder = createNotificationRecorder();
+    const session = {
+      focusedAgentId: null,
+      pendingPermissions: new Map(),
+      agents: new Map([
+        ["agent-1", { workspaceId: "ws-1", title: "fix notifications", pendingPermissions: [] }],
+      ]),
+      agentDetails: new Map(),
+      workspaces: new Map([
+        [
+          "ws-1",
+          {
+            id: "ws-1",
+            name: "fix-notifications",
+            projectDisplayName: "paseo",
+            projectCustomName: null,
+          },
+        ],
+      ]),
+    } as unknown as SessionState;
+    const data = {
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+      agentId: "agent-1",
+      reason: "permission" as const,
+    };
+
+    deliverAgentAttentionOsNotification({
+      serverId: "srv-1",
+      params: {
+        agentId: "agent-1",
+        reason: "permission",
+        timestamp: new Date(1_700_000_000_000).toISOString(),
+        notification: { title: "Agent permission", body: "Body for permission", data },
+      },
+      isActivelyVisible: false,
+      session,
+      attentionNotified: new Map(),
+      preferences: DEFAULT_NOTIFICATION_PREFERENCES,
+      sendNotification: recorder.sendNotification,
+    });
+
+    expect(recorder.sent).toEqual([
+      {
+        title: "paseo",
+        subtitle: "fix-notifications",
+        body: "fix notifications: Permission request",
+        groupId: "srv-1/ws-1",
+        id: "srv-1/agent-1",
+        data,
       },
     ]);
   });
