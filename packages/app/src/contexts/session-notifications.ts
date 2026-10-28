@@ -1,8 +1,7 @@
-import {
-  buildAgentAttentionNotificationPayload,
-  type AgentAttentionNotificationPayload,
-  type AgentAttentionReason,
-  type NotificationPermissionRequest,
+import type {
+  AgentAttentionNotificationPayload,
+  AgentAttentionReason,
+  NotificationPermissionRequest,
 } from "@getpaseo/protocol/agent-attention-notification";
 import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
 import {
@@ -11,10 +10,13 @@ import {
   type NotificationPreferences,
 } from "@getpaseo/protocol/notification-preferences";
 import type { QueryClient } from "@tanstack/react-query";
+import { resolveAgentLabel } from "@/agent-presentation";
 import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "@/hooks/use-settings/storage";
 import type { SessionState } from "@/stores/session-store";
-import type { StreamItem } from "@/types/stream";
+import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
+import { buildAgentAttentionNotificationText } from "@/utils/agent-attention-notification-text";
 import { getIsAppActivelyVisible } from "@/utils/app-visibility";
+import type { OsNotificationPayload } from "@/utils/os-notifications";
 
 type TerminalAttentionPayload = Extract<
   SessionOutboundMessage,
@@ -26,11 +28,7 @@ type PluginNotificationPayload = Extract<
   { type: "plugin.notification" }
 >["payload"];
 
-export type OsNotificationSender = (payload: {
-  title: string;
-  body?: string;
-  data?: Record<string, unknown>;
-}) => Promise<boolean>;
+export type OsNotificationSender = (payload: OsNotificationPayload) => Promise<boolean>;
 
 export function getCurrentNotificationPreferences(
   queryClient: Pick<QueryClient, "getQueryData">,
@@ -39,16 +37,6 @@ export function getCurrentNotificationPreferences(
     queryClient.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications,
   );
 }
-
-const findLatestAssistantMessageText = (items: StreamItem[]): string | null => {
-  for (let i = items.length - 1; i >= 0; i -= 1) {
-    const item = items[i];
-    if (item.kind === "assistant_message") {
-      return item.text;
-    }
-  }
-  return null;
-};
 
 const getLatestPermissionRequest = (
   session: SessionState | undefined,
@@ -76,33 +64,51 @@ const getLatestPermissionRequest = (
   return null;
 };
 
-interface AgentAttentionNotificationInput {
-  notification?: AgentAttentionNotificationPayload;
-  reason: AgentAttentionReason;
-  serverId: string;
-  workspaceId: string | undefined;
+interface AgentAttentionEvent {
   agentId: string;
-  assistantMessage: string | null;
-  permissionRequest: NotificationPermissionRequest | null;
+  reason: AgentAttentionReason;
+  notification?: AgentAttentionNotificationPayload;
 }
 
-export function resolveAgentAttentionNotification(
-  input: AgentAttentionNotificationInput,
-): AgentAttentionNotificationPayload | null {
-  if (input.notification) {
-    return input.notification.data.workspaceId ? input.notification : null;
-  }
-  if (!input.workspaceId) {
+/**
+ * The daemon's notification body previews the agent's last message, which is what
+ * mobile push shows. The desktop names where the agent lives and what it wants, from
+ * the records the renderer already holds. The daemon's `data` is kept because click
+ * routing reads serverId/workspaceId/agentId from it.
+ */
+function buildAgentAttentionOsNotification(
+  serverId: string,
+  session: SessionState | undefined,
+  event: AgentAttentionEvent,
+): OsNotificationPayload | null {
+  const agent = session?.agents.get(event.agentId) ?? session?.agentDetails.get(event.agentId);
+  const workspaceId = agent?.workspaceId ?? event.notification?.data.workspaceId;
+  if (!workspaceId) {
     return null;
   }
-  return buildAgentAttentionNotificationPayload({
-    reason: input.reason,
-    serverId: input.serverId,
-    workspaceId: input.workspaceId,
-    agentId: input.agentId,
-    assistantMessage: input.reason === "finished" ? input.assistantMessage : null,
-    permissionRequest: input.reason === "permission" ? input.permissionRequest : null,
+  const workspace = session
+    ? selectWorkspace({ sessions: { [serverId]: session } }, serverId, workspaceId)
+    : null;
+  const text = buildAgentAttentionNotificationText({
+    serverId,
+    agentId: event.agentId,
+    workspaceId,
+    reason: event.reason,
+    tabName: resolveAgentLabel(agent?.title),
+    workspaceName: workspace?.name ?? null,
+    projectName: workspace?.projectCustomName ?? workspace?.projectDisplayName ?? null,
+    permissionRequest:
+      event.reason === "permission" ? getLatestPermissionRequest(session, event.agentId) : null,
   });
+  return {
+    ...text,
+    data: event.notification?.data ?? {
+      serverId,
+      workspaceId,
+      agentId: event.agentId,
+      reason: event.reason,
+    },
+  };
 }
 
 export function deliverAgentAttentionOsNotification(input: {
@@ -144,31 +150,16 @@ export function deliverAgentAttentionOsNotification(input: {
   }
   input.attentionNotified.set(input.params.agentId, timestampMs);
 
-  const head = input.session?.agentStreamHead.get(input.params.agentId) ?? [];
-  const tail = input.session?.agentStreamTail.get(input.params.agentId) ?? [];
-  const assistantMessage =
-    findLatestAssistantMessageText(head) ?? findLatestAssistantMessageText(tail);
-  const permissionRequest = getLatestPermissionRequest(input.session, input.params.agentId);
-  const workspaceId = input.session?.agents?.get(input.params.agentId)?.workspaceId;
-
-  const notification = resolveAgentAttentionNotification({
-    notification: input.params.notification,
-    reason: input.params.reason,
-    serverId: input.serverId,
-    workspaceId,
-    agentId: input.params.agentId,
-    assistantMessage,
-    permissionRequest,
-  });
+  const notification = buildAgentAttentionOsNotification(
+    input.serverId,
+    input.session,
+    input.params,
+  );
   if (!notification) {
     return false;
   }
 
-  void input.sendNotification({
-    title: notification.title,
-    body: notification.body,
-    data: notification.data,
-  });
+  void input.sendNotification(notification);
   return true;
 }
 
