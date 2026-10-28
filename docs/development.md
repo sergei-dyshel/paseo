@@ -5,6 +5,10 @@
 - Node.js (see `.tool-versions` for exact version)
 - npm workspaces (comes with Node)
 
+Use the pinned Node. A newer npm rewrites `package-lock.json` on install (it drops the
+`"peer": true` flags, several hundred lines); that churn is cosmetic, so revert it rather than
+commit it.
+
 ## Running the dev server
 
 ```bash
@@ -38,7 +42,7 @@ npm run build:desktop:local   # production identity → packages/desktop/release
 
 **Agents: build and verify with `build:desktop:dev`.** It is the copy that runs next to the installed Paseo.app during development. `build:desktop:local` produces the real product identity and is for replacing the install in `/Applications`; `build:desktop` is the release build the workflows run with signing credentials.
 
-Both local scripts write only the `.app` (`release/mac/` on Intel): no DMG, ZIP, notarization, or publishing. electron-builder signs only with a Developer ID certificate, and without one it skips signing: it prints `skipped macOS application code signing` and the build still succeeds. The bundle is then left with only the linker's signature, under the identifier `Electron`, and macOS rejects every notification it posts as `sh.paseo.desktop`. The local scripts therefore pass `-c.mac.identity=-`, which ad-hoc signs the bundle under its bundle id. Ad-hoc code has no Team ID, so with the hardened runtime on, library validation refuses `Electron Framework` and the app aborts at launch with `Library not loaded ... different Team IDs`. The local scripts turn the hardened runtime off; release builds keep it.
+Both local scripts write only the `.app` (`release/mac/` on Intel): no DMG, ZIP, notarization, or publishing. electron-builder signs only with a Developer ID certificate, and without one it skips signing: it prints `skipped macOS application code signing` and the build still succeeds. The bundle is then left with only the linker's signature, under the identifier `Electron`, and macOS rejects every notification it posts as `sh.paseo.desktop` (see [desktop-debugging.md](desktop-debugging.md#following-a-notification)). The local scripts therefore pass `-c.mac.identity=-`, which ad-hoc signs the bundle under its bundle id. Ad-hoc code has no Team ID, so with the hardened runtime on, library validation refuses `Electron Framework` and the app aborts at launch with `Library not loaded ... different Team IDs`. The local scripts turn the hardened runtime off; release builds keep it.
 
 `build:desktop:local` keeps bundle id `sh.paseo.desktop` and the `paseo://` scheme. Keep one copy of that identity on the machine: macOS resolves notification clicks and deep links by bundle id, and with two registered copies they land on whichever one Launch Services picks.
 
@@ -572,7 +576,12 @@ runs when its package is actually present, so add the package to that script's `
 list when you introduce a new patch — otherwise the file sits in `patches/` and never applies.
 patch-package cannot apply a patch that changed after an earlier version was applied, so the
 script removes that package and fails the install; the next `npm install` reinstalls it clean
-with the current patch. Regenerate a patch with `npx patch-package <package>` after editing `node_modules/<package>`, and
+with the current patch. After pulling a commit that touches `patches/`, expect exactly that:
+the first `npm install` fails on `scripts/postinstall-patches.mjs` and the second succeeds.
+npm's debug log records only the exit code, not the script's output. To reproduce the script
+outside an install, run `npm exec --no -- node scripts/postinstall-patches.mjs`; a bare
+`node scripts/...` fails with `spawnSync patch-package ENOENT` because `node_modules/.bin`
+is on `PATH` only inside npm lifecycle scripts. Regenerate a patch with `npx patch-package <package>` after editing `node_modules/<package>`, and
 patch every build the consumers use: Metro resolves the `react-native` field of a package
 (`src/*.ts` for `react-native-svg`), while Node and Vitest resolve `main`/`module`
 (`lib/commonjs`, `lib/module`). Patching only `lib/` leaves the app bundle unfixed.
@@ -741,3 +750,7 @@ Always run typecheck after changes:
 ```bash
 npm run typecheck
 ```
+
+The pre-commit hook (`lefthook.yml`) runs the format check and lint on staged files and the
+repo-wide typecheck on every commit, so each commit in a series must compile on its own. Run
+the same checks without committing with `npx lefthook run pre-commit`.
