@@ -845,6 +845,12 @@ export interface AgentSession {
    * ended, so the stored options still match what runs.
    */
   applyOptions?(options: ProviderOptions): Promise<Record<string, unknown> | void>;
+  /**
+   * Give the provider's own session the agent's new title, so the name the user chose in Paseo
+   * is the one the provider shows (Claude Code `/resume`). Omitted when the provider has no
+   * session names.
+   */
+  setTitle?(title: string): Promise<void>;
   revertConversation?(input: { messageId: string }): Promise<void>;
   revertFiles?(input: { messageId: string }): Promise<void>;
   revertBoth?(input: { messageId: string }): Promise<void>;
