@@ -12,7 +12,7 @@ import {
   type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { View, Text, ScrollView } from "react-native";
+import { View, Text, ScrollView, type GestureResponderEvent } from "react-native";
 import { NestableScrollContainer } from "react-native-draggable-flatlist";
 import type { GestureType } from "react-native-gesture-handler";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
@@ -84,6 +84,7 @@ import type { ToggleSidebarWorkspacePin } from "@/hooks/use-sidebar-workspace-pi
 import { DraggableList, type DraggableRenderItemInfo } from "@/components/draggable-list";
 import type { DraggableListDragHandleProps } from "@/components/draggable-list.types";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
+import { isDoubleClickPress } from "@/utils/double-click";
 
 // Themed icon wrappers
 const mutedGroupIconProps = densityIconProps("sm", (theme) => ({
@@ -935,10 +936,20 @@ function StatusWorkspaceRowInnerContent({
     onPress,
     selected,
   });
+  const handleNavigate = useCallback(
+    (event: GestureResponderEvent) => {
+      const longPressed = didLongPressRef?.current ?? false;
+      handleNavigatePress();
+      if (!longPressed && onRename && isDoubleClickPress(event)) {
+        onRename();
+      }
+    },
+    [didLongPressRef, handleNavigatePress, onRename],
+  );
 
   const { onPress: handleRowPress, onPressIn: handleRowPressIn } = useWorkspaceSelectionPress({
     workspaceKey: workspace.workspaceKey,
-    onNavigate: handleNavigatePress,
+    onNavigate: handleNavigate,
     onPressIn: startDragPress,
   });
 

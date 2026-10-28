@@ -6,7 +6,7 @@ import { useSidebarSelectionStore } from "./selection-store";
 interface WorkspaceSelectionPressInput {
   workspaceKey: string;
   /** The row's normal press: open the workspace. */
-  onNavigate: () => void;
+  onNavigate: (event: GestureResponderEvent) => void;
   /** The row's normal press-in: start the long-press drag gesture. */
   onPressIn?: (event: GestureResponderEvent) => void;
 }
@@ -31,7 +31,7 @@ export function useWorkspaceSelectionPress({
       const modifiers = readPressModifiers(event);
       const store = useSidebarSelectionStore.getState();
       if (!store.active && !modifiers.shift && !modifiers.mod) {
-        onNavigate();
+        onNavigate(event);
         return;
       }
       event.preventDefault?.();

@@ -99,6 +99,7 @@ import {
   SidebarWorkspaceMenu,
 } from "@/components/sidebar/sidebar-workspace-menu";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
+import { isDoubleClickPress } from "@/utils/double-click";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { SidebarGroupToggleRow } from "@/components/sidebar/sidebar-group-toggle-row";
 import {
@@ -1116,10 +1117,20 @@ function WorkspaceRowInner({
     onPress,
     selected,
   });
+  const handleNavigate = useCallback(
+    (event: GestureResponderEvent) => {
+      const longPressed = interaction.didLongPressRef.current;
+      handleNavigatePress();
+      if (!longPressed && onRename && isDoubleClickPress(event)) {
+        onRename();
+      }
+    },
+    [handleNavigatePress, interaction.didLongPressRef, onRename],
+  );
 
   const { onPress: handleRowPress, onPressIn: handleRowPressIn } = useWorkspaceSelectionPress({
     workspaceKey: workspace.workspaceKey,
-    onNavigate: handleNavigatePress,
+    onNavigate: handleNavigate,
     onPressIn: interaction.handlePressIn,
   });
 
