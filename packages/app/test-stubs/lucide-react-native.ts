@@ -81,6 +81,7 @@ export const PanelRight = StubIcon;
 export const PanelsTopLeft = StubIcon;
 export const Paperclip = StubIcon;
 export const Pencil = StubIcon;
+export const PencilLine = StubIcon;
 export const PencilRuler = StubIcon;
 export const Pin = StubIcon;
 export const PinOff = StubIcon;
