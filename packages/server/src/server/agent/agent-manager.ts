@@ -5734,6 +5734,27 @@ export class AgentManager {
     this.emitState(agent);
   }
 
+  private onStreamModelChanged(params: {
+    agent: ActiveManagedAgent;
+    event: Extract<AgentStreamEvent, { type: "model_changed" }>;
+    flags: StreamEventFlags;
+  }): void {
+    const { agent, event, flags } = params;
+    agent.runtimeInfo = event.runtimeInfo;
+    // A provider-side switch must reach the stored config, or reload and resume pin the
+    // creation-time model back onto the session. Mirrors thinking_option_changed.
+    agent.config.model = event.runtimeInfo.model ?? agent.config.model;
+    if (!agent.persistence && event.runtimeInfo.sessionId) {
+      agent.persistence = normalizePersistenceForConfig(
+        { provider: agent.provider, sessionId: event.runtimeInfo.sessionId },
+        agent.config,
+      );
+    }
+    this.applyObservedMode(agent, event.runtimeInfo.modeId ?? agent.currentModeId);
+    flags.shouldDispatchEvent = false;
+    this.emitState(agent);
+  }
+
   private onStreamThinkingOptionChanged(params: {
     agent: ActiveManagedAgent;
     event: Extract<AgentStreamEvent, { type: "thinking_option_changed" }>;
@@ -5786,16 +5807,7 @@ export class AgentManager {
         this.emitState(agent);
         return undefined;
       case "model_changed":
-        agent.runtimeInfo = event.runtimeInfo;
-        if (!agent.persistence && event.runtimeInfo.sessionId) {
-          agent.persistence = normalizePersistenceForConfig(
-            { provider: agent.provider, sessionId: event.runtimeInfo.sessionId },
-            agent.config,
-          );
-        }
-        this.applyObservedMode(agent, event.runtimeInfo.modeId ?? agent.currentModeId);
-        flags.shouldDispatchEvent = false;
-        this.emitState(agent);
+        this.onStreamModelChanged({ agent, event, flags });
         return undefined;
       case "thinking_option_changed":
         this.onStreamThinkingOptionChanged({ agent, event, flags });
