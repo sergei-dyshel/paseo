@@ -469,6 +469,11 @@ export type AgentStreamEvent =
    * of opening goes in `openOptionsPatch` and the result of `applyOptions` is its return value.
    */
   | { type: "options_changed"; provider: AgentProvider; patch: Record<string, unknown> }
+  /**
+   * The provider's own session was renamed from inside the session (Claude Code `/rename`).
+   * The agent manager applies it to the stored agent title; it never reaches the wire.
+   */
+  | { type: "title_changed"; provider: AgentProvider; title: string }
   | {
       type: "turn_failed";
       provider: AgentProvider;
