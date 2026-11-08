@@ -3166,6 +3166,7 @@ export class VoiceAssistantWebSocketServer {
       agentId: params.agentId,
       assistantMessage,
       permissionRequest: findLatestPermissionRequest(agent.pendingPermissions),
+      backgroundWork: this.agentManager.getAgentBackgroundWorkSummary(params.agentId),
     });
 
     const plan = this.planOncePerUnreadFinish(

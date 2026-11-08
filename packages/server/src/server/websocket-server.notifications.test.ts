@@ -108,6 +108,7 @@ function createServer(
     setAgentAttentionCallback: vi.fn(),
     getAgent: vi.fn(() => ({ workspaceId: WORKSPACE_ID, pendingPermissions: new Map() })),
     getLastAssistantMessage: vi.fn(async () => null),
+    getAgentBackgroundWorkSummary: vi.fn(() => undefined),
     getMetricsSnapshot: vi.fn(() => ({
       total: 0,
       byLifecycle: {},
@@ -305,6 +306,24 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       },
     ]);
     expect(getLastAssistantMessage).toHaveBeenCalledWith("agent-1");
+  });
+
+  it("marks a finished push body when the agent still has background work", async () => {
+    const { server, pushNotifications } = createServer({
+      getLastAssistantMessage: vi.fn(async () => "Spawned the build."),
+      getAgentBackgroundWorkSummary: vi.fn(() => ({ count: 1 })),
+    });
+
+    await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(),
+    });
+
+    expect(pushNotifications.sent.map((payload) => payload.body)).toEqual([
+      "Spawned the build. (have BG tasks)",
+    ]);
   });
 
   it("sends push notifications regardless of UI label presence", async () => {

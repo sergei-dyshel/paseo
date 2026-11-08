@@ -431,4 +431,41 @@ describe("agent attention OS notification text", () => {
       },
     ]);
   });
+
+  it("says a finished agent still has background work running", () => {
+    const recorder = createNotificationRecorder();
+    const session = {
+      focusedAgentId: null,
+      pendingPermissions: new Map(),
+      agents: new Map([
+        [
+          "agent-1",
+          { workspaceId: "ws-1", title: "fix notifications", backgroundWork: { count: 1 } },
+        ],
+      ]),
+      agentDetails: new Map(),
+      workspaces: new Map(),
+    } as unknown as SessionState;
+
+    deliverAgentAttentionOsNotification({
+      serverId: "srv-1",
+      params: {
+        agentId: "agent-1",
+        reason: "finished",
+        timestamp: new Date(1_700_000_000_000).toISOString(),
+      },
+      isActivelyVisible: false,
+      session,
+      attentionNotified: new Map(),
+      preferences: {
+        ...DEFAULT_NOTIFICATION_PREFERENCES,
+        events: { ...DEFAULT_NOTIFICATION_PREFERENCES.events, agentFinished: true },
+      },
+      sendNotification: recorder.sendNotification,
+    });
+
+    expect(recorder.sent.map((item) => item.body)).toEqual([
+      "fix notifications: Finished (have BG tasks)",
+    ]);
+  });
 });
