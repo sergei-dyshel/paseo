@@ -49,9 +49,10 @@ export interface CreateAgentCommandDependencies {
   ensureWorkspaceForCreate?: EnsureWorkspaceForCreate;
 }
 
+// Mints a fresh directory workspace for a cwd, titled after the agent it is created for.
 export type EnsureWorkspaceForCreate = (
   cwd: string,
-  firstAgentContext?: FirstAgentContext,
+  title?: string | null,
   context?: { background?: boolean; callerWorkspaceId?: string },
 ) => Promise<string>;
 
@@ -307,11 +308,18 @@ async function resolveMcpCreateAgent(
     background: inheritWorkspaceBackground(input.background, parentAgent),
     callerWorkspaceId: parentAgent?.workspaceId,
   };
+  const trimmedPrompt = input.initialPrompt?.trim() ?? "";
+  // The agent's tab title, which a workspace created for it starts with too.
+  const { provisionalTitle: title } = resolveCreateAgentTitles({
+    configTitle: input.config?.title ?? input.title,
+    initialPrompt: trimmedPrompt,
+  });
   const { resolvedCwd, createdWorkspaceId, createdWorktree } = await resolveMcpCwd({
     dependencies,
     cwd,
     worktree: input.worktree,
     initialPrompt: input.initialPrompt ?? "",
+    title,
     workspaceIntent,
   });
   if (createdWorktree) input.onWorktreeCreated?.(createdWorktree);
@@ -326,12 +334,7 @@ async function resolveMcpCreateAgent(
     resolveWorkspace: async (workspaceId) => ({ workspaceId, cwd: resolvedCwd }),
     createWorkspace: async () => ({
       workspaceId: requireResolvedWorkspaceId(
-        await ensureWorkspaceForMcpCreate(
-          dependencies,
-          resolvedCwd,
-          input.initialPrompt ?? "",
-          workspaceIntent,
-        ),
+        await ensureWorkspaceForMcpCreate(dependencies, resolvedCwd, title, workspaceIntent),
       ),
       cwd: resolvedCwd,
     }),
@@ -344,14 +347,13 @@ async function resolveMcpCreateAgent(
     parentAgent,
   });
 
-  const trimmedPrompt = input.initialPrompt?.trim() ?? "";
   return {
     config: buildMcpSessionConfig({
       input,
       resolvedProviderModel,
       provider,
       resolvedCwd: intent.cwd,
-      trimmedPrompt,
+      title,
       resolvedMode: resolvedCreateConfig.modeId,
       resolvedProviderOptions: resolvedCreateConfig.providerOptions,
     }),
@@ -414,15 +416,11 @@ function buildMcpSessionConfig(params: {
   resolvedProviderModel: ResolvedProviderModel;
   provider: string;
   resolvedCwd: string;
-  trimmedPrompt: string;
+  title: string | null;
   resolvedMode?: string;
   resolvedProviderOptions?: ProviderOptions;
 }): AgentSessionConfig {
   const passthroughConfig = params.input.config;
-  const { provisionalTitle } = resolveCreateAgentTitles({
-    configTitle: passthroughConfig?.title ?? params.input.title,
-    initialPrompt: params.trimmedPrompt,
-  });
   const providerOptions = params.resolvedProviderOptions ?? mergeMcpProviderOptions(params.input);
   const config: AgentSessionConfig = {
     ...passthroughConfig,
@@ -433,8 +431,8 @@ function buildMcpSessionConfig(params: {
     thinkingOptionId: params.input.thinking ?? passthroughConfig?.thinkingOptionId,
     internal: params.input.internal ?? passthroughConfig?.internal,
   };
-  if (provisionalTitle) {
-    config.title = provisionalTitle;
+  if (params.title) {
+    config.title = params.title;
   }
   if (providerOptions) {
     config.providerOptions = providerOptions;
@@ -445,13 +443,13 @@ function buildMcpSessionConfig(params: {
 async function ensureWorkspaceForMcpCreate(
   dependencies: CreateAgentCommandDependencies,
   cwd: string,
-  initialPrompt: string,
+  title: string | null,
   workspaceIntent: McpWorkspaceIntent,
 ): Promise<string | undefined> {
   if (!dependencies.ensureWorkspaceForCreate) {
     return undefined;
   }
-  return dependencies.ensureWorkspaceForCreate(cwd, { prompt: initialPrompt }, workspaceIntent);
+  return dependencies.ensureWorkspaceForCreate(cwd, title, workspaceIntent);
 }
 
 async function sendInitialPrompt(
@@ -545,6 +543,7 @@ async function resolveMcpCwd(params: {
   dependencies: CreateAgentCommandDependencies;
   cwd: string;
   initialPrompt: string;
+  title: string | null;
   workspaceIntent: McpWorkspaceIntent;
   worktree: CreateAgentFromMcpInput["worktree"];
 }): Promise<{
@@ -581,6 +580,7 @@ async function resolveMcpCwd(params: {
       refName: worktree.refName,
       action: worktree.action,
       githubPrNumber: worktree.githubPrNumber,
+      ...(params.title ? { title: params.title } : {}),
       firstAgentContext: { prompt: params.initialPrompt },
 
       paseoHome: dependencies.paseoHome,
