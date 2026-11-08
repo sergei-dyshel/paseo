@@ -1,3 +1,5 @@
+import type { AgentBackgroundWorkSummary } from "./messages.js";
+
 const NOTIFICATION_PREVIEW_LIMIT = 220;
 
 export type AgentAttentionReason = "finished" | "error" | "permission";
@@ -23,6 +25,20 @@ interface BuildAgentAttentionNotificationPayloadInput {
   agentId: string;
   assistantMessage?: string | null;
   permissionRequest?: NotificationPermissionRequest | null;
+  /** Background work the agent has when the turn ends. A finished body says when some still runs. */
+  backgroundWork?: AgentBackgroundWorkSummary | null;
+}
+
+const BACKGROUND_WORK_SUFFIX = " (have BG tasks)";
+
+/**
+ * Report whether any of the agent's background work is still running, reading `runningCount` and
+ * falling back to `count` the way `isAgentRunning` does.
+ */
+export function hasRunningBackgroundWork(
+  backgroundWork: AgentBackgroundWorkSummary | null | undefined,
+): boolean {
+  return (backgroundWork?.runningCount ?? backgroundWork?.count ?? 0) > 0;
 }
 
 export interface NotificationPermissionRequest {
@@ -203,7 +219,12 @@ export function buildAgentAttentionNotificationPayload(
 ): AgentAttentionNotificationPayload {
   const title = resolveAgentAttentionTitle(input.reason);
   const preview = resolveAgentAttentionPreview(input);
-  const body = preview ?? resolveAgentAttentionFallbackBody(input.reason);
+  const hasBackgroundWork =
+    input.reason === "finished" && hasRunningBackgroundWork(input.backgroundWork);
+  // Appended after truncation so the marker survives a long preview.
+  const body =
+    (preview ?? resolveAgentAttentionFallbackBody(input.reason)) +
+    (hasBackgroundWork ? BACKGROUND_WORK_SUFFIX : "");
 
   return {
     title,
