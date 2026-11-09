@@ -210,6 +210,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
         session: useSessionStore.getState().sessions[serverId],
         attentionNotified: attentionNotifiedRef.current,
         preferences: getCurrentNotificationPreferences(queryClient),
+        queryClient,
         sendNotification: sendOsNotification,
       });
     },

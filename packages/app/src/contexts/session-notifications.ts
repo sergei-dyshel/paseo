@@ -12,7 +12,8 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { resolveAgentLabel } from "@/agent-presentation";
 import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "@/hooks/use-settings/storage";
-import type { SessionState } from "@/stores/session-store";
+import { loadProjectIconDataUri } from "@/projects/icons";
+import type { SessionState, WorkspaceDescriptor } from "@/stores/session-store";
 import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
 import { buildAgentAttentionNotificationText } from "@/utils/agent-attention-notification-text";
 import { getIsAppActivelyVisible } from "@/utils/app-visibility";
@@ -70,6 +71,32 @@ interface AgentAttentionEvent {
   notification?: AgentAttentionNotificationPayload;
 }
 
+// the icon decorates the notification, so a host slow to answer must not hold it back
+const NOTIFICATION_ICON_TIMEOUT_MS = 1_000;
+
+async function loadNotificationProjectIcon(
+  queryClient: QueryClient,
+  serverId: string,
+  session: SessionState | undefined,
+  workspace: WorkspaceDescriptor | null,
+): Promise<string | undefined> {
+  const project = workspace ? session?.projects.get(workspace.projectId) : undefined;
+  if (!project) {
+    return undefined;
+  }
+  const icon = loadProjectIconDataUri(queryClient, {
+    serverId,
+    projectId: project.projectId,
+    iconWorkingDir: project.projectRootPath,
+    customIconRevision: project.projectCustomIconRevision,
+    iconRevision: project.projectIconRevision,
+  }).catch(() => null);
+  const timeout = new Promise<null>((resolve) => {
+    setTimeout(() => resolve(null), NOTIFICATION_ICON_TIMEOUT_MS);
+  });
+  return (await Promise.race([icon, timeout])) ?? undefined;
+}
+
 /**
  * The daemon's notification body previews the agent's last message, which is what
  * mobile push shows. The desktop names where the agent lives and what it wants, from
@@ -80,7 +107,7 @@ function buildAgentAttentionOsNotification(
   serverId: string,
   session: SessionState | undefined,
   event: AgentAttentionEvent,
-): OsNotificationPayload | null {
+): { payload: OsNotificationPayload; workspace: WorkspaceDescriptor | null } | null {
   const agent = session?.agents.get(event.agentId) ?? session?.agentDetails.get(event.agentId);
   const workspaceId = agent?.workspaceId ?? event.notification?.data.workspaceId;
   if (!workspaceId) {
@@ -101,7 +128,7 @@ function buildAgentAttentionOsNotification(
       event.reason === "permission" ? getLatestPermissionRequest(session, event.agentId) : null,
     backgroundWork: agent?.backgroundWork,
   });
-  return {
+  const payload = {
     ...text,
     data: event.notification?.data ?? {
       serverId,
@@ -110,6 +137,7 @@ function buildAgentAttentionOsNotification(
       reason: event.reason,
     },
   };
+  return { payload, workspace };
 }
 
 export function deliverAgentAttentionOsNotification(input: {
@@ -125,6 +153,8 @@ export function deliverAgentAttentionOsNotification(input: {
   session: SessionState | undefined;
   attentionNotified: Map<string, number>;
   preferences: NotificationPreferences;
+  /** Query client that looks up the project icon. A notification sent without one has no icon. */
+  queryClient?: QueryClient;
   sendNotification: OsNotificationSender;
 }): boolean {
   const attentionFocusedAgentId = input.session?.focusedAgentId ?? null;
@@ -160,7 +190,17 @@ export function deliverAgentAttentionOsNotification(input: {
     return false;
   }
 
-  void input.sendNotification(notification);
+  const { queryClient } = input;
+  if (!queryClient) {
+    void input.sendNotification(notification.payload);
+    return true;
+  }
+  void loadNotificationProjectIcon(
+    queryClient,
+    input.serverId,
+    input.session,
+    notification.workspace,
+  ).then((icon) => input.sendNotification({ ...notification.payload, icon }));
   return true;
 }
 
