@@ -74,7 +74,7 @@ At the start of non-trivial work, list `docs/` and skim anything relevant to the
 | [docs/docker.md](docs/docker.md)                                     | Running the daemon and bundled web UI in Docker, volumes, agent images, security                                               |
 | [docs/release.md](docs/release.md)                                   | Release playbook, draft releases, completion checklist                                                                         |
 | [docs/terminal-worker.md](docs/terminal-worker.md)                   | Terminal worker process model, socket/record/secret, protocol-bump rule and draining, the worker's file copy, Windows desktop  |
-| [docs/fork.md](docs/fork.md)                                         | This fork: branch shape, rebasing onto a new upstream release, maintaining the README "Fork changes" list                      |
+| [docs/fork.md](docs/fork.md)                                         | This fork: branch shape, rebasing onto a new upstream release, the README "Fork changes" list, plugin feasibility              |
 | [docs/terminal-activity.md](docs/terminal-activity.md)               | Terminal activity indicators — source-agnostic tracker, agent hook reporting, adding a new hook provider                       |
 | [SECURITY.md](SECURITY.md)                                           | Relay threat model, E2E encryption, DNS rebinding, agent auth                                                                  |
 | [public-docs/hub/security.md](public-docs/hub/security.md)           | Public Hub guide — trust boundaries, untrusted triggers, provider controls, and output authority                               |
@@ -139,11 +139,27 @@ in three groups, **Features**, **Development**, and **Cherry-picked from upstrea
 - **Never write the upstream version, the fork, or its maintenance into the README.** The
   base tag comes from git and changes with every rebase; the fork itself is this file's and
   [docs/fork.md](docs/fork.md)'s subject.
+- **Check every feature the user asks for against the plugin API, and suggest a plugin
+  whenever one can deliver it.** A plugin needs no fork commit, so no rebase conflicts with
+  it. Read the API in [public-docs/plugins/reference.md](public-docs/plugins/reference.md)
+  and `packages/plugin/src`, and name what a plugin cannot reach. Also name what it would
+  read from the page outside the API: a Paseo update changes the page without notice, and
+  the plugin then breaks silently. Let the user choose between a new plugin, a feature of
+  the qcfg plugin in `../paseo-qcfg`, and a fork commit.
+  [Fork changes as plugins](docs/fork.md#fork-changes-as-plugins) lists the API gaps
+  that kept earlier fork changes out of plugins, as of the base it names.
 - **Build a fork change from what upstream already exposes.** When the app can get the
   behaviour by composing existing daemon RPCs, do that instead of adding a protocol field,
   a feature flag, or daemon code. Every upstream file a fork commit touches is one more
   place the next rebase can conflict, and an app-only change also works against hosts
   that still run an older daemon.
+- **A fork commit that changes the app's Markdown links, panes, tab chips or routes checks
+  the qcfg plugin against it.** The plugin, in `../paseo-qcfg`, reads them from the page, so
+  the change passes every check here and breaks the plugin silently. Its `AGENTS.md` lists
+  every Paseo source it relies on, and the plugin code to update, under
+  `What the plugin relies on in Paseo`. The rebase check in [docs/fork.md](docs/fork.md)
+  misses such a commit: it diffs the old and the rebased `main`, and a fork commit the rebase
+  leaves unchanged is in both.
 - **Rebasing onto a new upstream release** follows [docs/fork.md](docs/fork.md): remove
   bullets for commits the new base made redundant.
 - Bullet style, group definitions, and the verification command are in
