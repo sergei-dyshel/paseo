@@ -14,7 +14,7 @@ Paseo 的 daemon 可以自己提供浏览器 Web 应用，地址与它已用于 
 - 把它放在你自己的反向代理、HTTPS 或隧道之后。
 - 让整套设置完全自托管，不依赖托管版 Web 应用。
 
-Web 应用随 daemon 软件包一起发布，因此你提供的 UI 总是与 daemon 版本一致。不需要单独构建并保持同步，也不需要处理 UI 与 daemon 的版本偏差。
+Web 应用随 daemon 软件包一起发布，因此你提供的 UI 总是与 daemon 版本一致。不需要单独构建并保持同步，也不需要处理 UI 与 daemon 的版本偏差。Paseo 桌面端的 daemon 是例外：桌面应用没有把 Web 应用打包进去，因此它的 Web UI 会返回 404。要自托管 Web UI，请通过 npm 软件包或 Docker 镜像运行 daemon。
 
 ## 启用 {#enable-it}
 

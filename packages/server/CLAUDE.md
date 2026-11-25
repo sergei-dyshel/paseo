@@ -17,7 +17,7 @@ npm run dev                          # Start daemon + Expo in Tmux
 npm run build:server                 # Build: highlight + relay + protocol + client + server + cli
 npm run typecheck                    # Typecheck all packages
 npm run test                         # Test all packages
-npm run format                       # Format with Biome (in-place)
+npm run format                       # Format with oxfmt (in-place)
 ```
 
 ### Server package (`packages/server`)
@@ -59,18 +59,9 @@ npm run cli -- daemon status                 # Check daemon status
 
 ## Code Style
 
-### Biome (formatting only, no linting)
+### Formatting and linting
 
-```json
-{
-  "indentStyle": "space",
-  "indentWidth": 2,
-  "lineWidth": 100,
-  "quoteStyle": "double",
-  "trailingCommas": "all",
-  "semicolons": "always"
-}
-```
+`npm run format` runs oxfmt with the repository's `.oxfmtrc.json`, and `npm run lint` runs oxlint with `.oxlintrc.json`. The rules for both are under `Critical rules` in [../CLAUDE.md](../CLAUDE.md).
 
 ### TypeScript
 

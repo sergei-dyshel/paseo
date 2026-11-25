@@ -541,7 +541,7 @@ Measured bundle size for a standard Expo web export:
 - gzip: 2.55 MiB
 - brotli: 1.93 MiB
 
-The desktop-managed daemon disables the bundled web UI by default (`PASEO_WEB_UI_ENABLED=false`) because the desktop app already ships the renderer as `app-dist`. Shipping the same assets again inside `@getpaseo/server` would duplicate the ~10.8 MiB install. Desktop packaging also excludes `node_modules/@getpaseo/server/dist/server/web-ui/**` from the packaged app.
+The desktop app ships its renderer as `app-dist`, so desktop packaging excludes `node_modules/@getpaseo/server/dist/server/web-ui/**` rather than duplicate the ~10.8 MiB install. Its daemon still follows `features.webUi` in `config.json` and answers 404 with nothing to serve. It launches in managed mode, which strips the `PASEO_WEB_UI_*` variables, so set `features.webUi.distDir` in `config.json` to a browser build, such as the `packages/app/dist` that `npm run build:web --workspace=@getpaseo/app` writes.
 
 ## Built workspace packages
 
@@ -552,10 +552,10 @@ Package imports resolve through package exports to compiled `dist/` output, not 
 Use the named root build targets instead of remembering workspace dependency chains:
 
 ```bash
-npm run build:client       # protocol -> client
-npm run build:server-deps  # highlight -> relay -> protocol -> client
+npm run build:client       # protocol -> relay -> client
+npm run build:server-deps  # client -> highlight, plugin, relay in parallel
 npm run build:server       # server-deps -> server -> cli
-npm run build:app-deps     # highlight -> protocol -> client -> expo-two-way-audio
+npm run build:app-deps     # highlight -> client -> plugin -> expo-two-way-audio
 ```
 
 Use `npm run build:server` whenever you have changed any daemon/server-facing package and need clean cross-package types or runtime behavior.
@@ -648,6 +648,8 @@ install.
 ## CLI reference
 
 Use `npm run cli` to run the in-repo CLI from source (`npx tsx packages/cli/src/index.ts`). The script wraps the CLI with `scripts/dev-home.sh`, so it automatically uses this checkout's `.dev/paseo-home` and dev daemon endpoint unless you pass an explicit override. The globally installed `paseo` binary on macOS is a symlink into the installed Paseo desktop app, not this checkout — use it to drive the desktop's built-in daemon, but use `npm run cli` when you want to talk to the CLI you are editing.
+
+For a global `paseo` that follows your rebuilds, run `npm install -g ./packages/cli` after `npm run build:server`. npm links the global package to the checkout, so a clean or failed build breaks it until the next build, and its daemon has no web UI until you run `npm run build:daemon-web-ui`.
 
 Canonical automation uses `paseo project create/ls/rename/delete`, `paseo workspace create/ls/rename/archive`, `paseo heartbeat create/update/delete`, and the full `paseo schedule` group. MCP heartbeat automation is intentionally smaller: create and delete only. Detach remains an explicit user lifecycle action rather than an agent tool. `paseo run --new-workspace local|worktree` composes workspace creation with agent creation. The old `paseo worktree` and `paseo run --worktree` forms are hidden compatibility aliases.
 
