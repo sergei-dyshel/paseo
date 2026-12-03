@@ -49,6 +49,7 @@
 - Double-click an agent or terminal tab, or a sidebar workspace, to rename it.
 - "Use active tab name" workspace action in the workspace context and kebab menus.
 - A new workspace takes its first agent tab's name instead of a generated title, and a workspace and an agent tab that share a name are renamed together.
+- "Import session" on the New Workspace screen puts the session in a workspace of its own, named after it, instead of the oldest workspace already open on its directory.
 - Desktop notifications name the project, workspace, and tab, show the project icon, and say what the agent wants ("Finished", "Permission: Bash", "Question: AskUserQuestion"); a newer notification replaces the same agent's older one.
 - Notifications fire only while no Paseo window is focused, and are cleared from Notification Center when a window regains focus.
 - A finished notification ends in "(have BG tasks)" while the agent still has background work running.

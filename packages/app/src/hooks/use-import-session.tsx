@@ -1,15 +1,19 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ImportSessionSheet } from "@/components/import-session-sheet";
 import { useHostChooser } from "@/hosts/host-chooser";
+import { useHostFeature } from "@/runtime/host-features";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useOpenProject } from "@/hooks/use-open-project";
+import { importIntoNewWorkspace } from "@/hooks/import-into-new-workspace";
 
 interface UseImportSessionOptions {
   serverId?: string;
   cwd?: string;
   workspaceId?: string;
+  /** Import each session into a workspace created for it. */
+  newWorkspace?: boolean;
 }
 
 interface UseImportSessionResult {
@@ -49,12 +53,20 @@ export function useImportSession({
   serverId,
   cwd,
   workspaceId,
+  newWorkspace = false,
 }: UseImportSessionOptions = {}): UseImportSessionResult {
   const { t } = useTranslation();
   const chooseHost = useHostChooser();
   const [importServerId, setImportServerId] = useState<string | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const client = useHostRuntimeClient(importServerId ?? "");
+  // Hosts that cannot import into a given workspace keep the plain import.
+  const supportsWorkspaceTarget = useHostFeature(importServerId, "importSessionWorkspaceTarget");
+  const importsIntoNewWorkspace = newWorkspace && supportsWorkspaceTarget;
+  const sheetClient = useMemo(
+    () => (client && importsIntoNewWorkspace ? importIntoNewWorkspace(client) : client),
+    [client, importsIntoNewWorkspace],
+  );
   const navigateToImportedAgent = useNavigateToImportedAgent(importServerId);
 
   const openForHost = useCallback((chosenServerId: string) => {
@@ -80,7 +92,7 @@ export function useImportSession({
     sheet: (
       <ImportSessionSheet
         visible={isSheetOpen}
-        client={client}
+        client={sheetClient}
         serverId={importServerId}
         cwd={cwd}
         workspaceId={workspaceId}
