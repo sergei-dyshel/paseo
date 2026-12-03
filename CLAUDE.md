@@ -140,6 +140,11 @@ in three groups, **Features**, **Development**, and **Cherry-picked from upstrea
 - **Never write the upstream version, the fork, or its maintenance into the README.** The
   base tag comes from git and changes with every rebase; the fork itself is this file's and
   [docs/fork.md](docs/fork.md)'s subject.
+- **Build a fork change from what upstream already exposes.** When the app can get the
+  behaviour by composing existing daemon RPCs, do that instead of adding a protocol field,
+  a feature flag, or daemon code. Every upstream file a fork commit touches is one more
+  place the next rebase can conflict, and an app-only change also works against hosts
+  that still run an older daemon.
 - **Rebasing onto a new upstream release** follows [docs/fork.md](docs/fork.md): remove
   bullets for commits the new base made redundant.
 - Bullet style, group definitions, and the verification command are in

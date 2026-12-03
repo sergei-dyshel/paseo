@@ -53,7 +53,7 @@ const DISABLED_ACCESSIBILITY_STATE = { disabled: true };
 /** Long enough that a typed word is one request, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 200;
 
-type RecentProviderSessionsClient = Pick<
+export type RecentProviderSessionsClient = Pick<
   DaemonClient,
   "fetchRecentProviderSessions" | "importAgent"
 >;
