@@ -553,10 +553,10 @@ Package imports resolve through package exports to compiled `dist/` output, not 
 Use the named root build targets instead of remembering workspace dependency chains:
 
 ```bash
-npm run build:client       # protocol -> client
-npm run build:server-deps  # highlight -> relay -> protocol -> client
+npm run build:client       # protocol -> relay -> client
+npm run build:server-deps  # client -> highlight, plugin, relay in parallel
 npm run build:server       # server-deps -> server -> cli
-npm run build:app-deps     # highlight -> protocol -> client -> expo-two-way-audio
+npm run build:app-deps     # highlight -> client -> plugin -> expo-two-way-audio
 ```
 
 Use `npm run build:server` whenever you have changed any daemon/server-facing package and need clean cross-package types or runtime behavior.
