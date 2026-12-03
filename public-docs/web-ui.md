@@ -16,7 +16,7 @@ This is useful when you want to:
 - Put it behind your own reverse proxy, HTTPS, or tunnel.
 - Keep the setup self-hosted end to end, with no dependency on the hosted web app.
 
-The web app ships inside the daemon package, so the UI you serve always matches your daemon version. There's no separate build to keep in sync and no UI-vs-daemon version skew to manage.
+The web app ships inside the daemon package, so the UI you serve always matches your daemon version. There's no separate build to keep in sync and no UI-vs-daemon version skew to manage. Paseo Desktop's daemon is the exception: the app leaves the web app out of its bundle, so its web UI answers 404. Run the daemon from the npm package or the Docker image to self-host the web UI.
 
 ## Enable it
 
